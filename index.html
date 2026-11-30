@@ -243,12 +243,12 @@ function renderTree(){
 const ME_KEY="rotaract_cs_advent_2026_me";
 let me={name:"",votes:{},photos:{},wish:""};
 try{const s=JSON.parse(localStorage.getItem(ME_KEY)||"null");if(s&&typeof s==="object")me={name:String(s.name||""),votes:(s.votes&&typeof s.votes==="object")?s.votes:{},photos:(s.photos&&typeof s.photos==="object")?s.photos:{},wish:String(s.wish||"")}}catch(e){}
-let db=null,uid=null,players={},curPoll=null,curM=null;
+let db=null,uid=null,players={},curPoll=null,curM=null,dbError="";
 
 function sync(){
   try{localStorage.setItem(ME_KEY,JSON.stringify(me))}catch(e){}
   if(!db||!uid||!me.name)return;
-  setDoc(doc(db,"players",uid),{name:me.name,opened:openedDays,votes:me.votes,photos:me.photos,wish:me.wish}).catch(()=>toast("Non riesco a salvare in classifica, riprova più tardi."));
+  setDoc(doc(db,"players",uid),{name:me.name,opened:openedDays,votes:me.votes,photos:me.photos,wish:me.wish}).catch(e=>{dbError="salvataggio "+(e.code||e.message);renderBoard();toast("Salvataggio non riuscito: "+(e.code||e.message))});
 }
 function score(o,v,ph,w){return (Array.isArray(o)?o.length:0)+(v?Object.keys(v).length:0)+(ph?Object.keys(ph).length:0)+(w?1:0)}
 function renderBoard(){
@@ -270,7 +270,7 @@ function renderBoard(){
   $("reg-form").style.display=me.name?"none":"flex";
   const d=$("reg-done");d.style.display=me.name?"block":"none";
   d.textContent=me.name?"Sei iscritto come "+me.name+" ✅ — "+score(openedDays,me.votes,me.photos,me.wish)+" punti totali":"";
-  $("board-note").textContent=db?"":"La classifica condivisa non è attiva in questa vista: qui vedi solo il tuo punteggio.";
+  $("board-note").textContent=dbError?"Problema con la classifica condivisa. Codice errore: "+dbError:(db?"":"Connessione alla classifica condivisa in corso… se non parte, qui vedi solo il tuo punteggio.");
 }
 $("reg-btn").addEventListener("click",()=>{
   const n=$("reg-name").value.trim().slice(0,24);
@@ -429,10 +429,10 @@ async function initDb(){
     onSnapshot(collection(fdb,"players"),snap=>{
       players={};snap.forEach(x=>{const v=x.data();if(v)players[x.id]=v});
       applyPlayers();
-    },()=>{});
+    },e=>{dbError="lettura "+(e.code||e.message);renderBoard()});
     renderBoard();
     if(me.name)sync();
-  }catch(e){console.error(e)}
+  }catch(e){console.error(e);dbError=(e.code||e.message||"sconosciuto");renderBoard()}
 }
 
 function renderGrid(){
