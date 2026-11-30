@@ -139,9 +139,9 @@ footer{text-align:center;margin-top:40px;font-size:.8rem;color:#9fb2d9}
     <div class="tree-desc" id="pct-desc">0 caselle su 24 aperte</div>
     <div id="secret-banner">🎉 Calendario completato! Buon Natale dal Rotaract Club Cosenza! 🎉</div>
   </section>
-  <section class="board-section">
+  <section class="board-section" id="reel-sec" style="display:none">
     <div class="tree-title">🎬 Il Reel di Natale</div>
-    <div class="tree-desc">Un video con le foto della galleria e i desideri del Club, con la musica di Natale.</div>
+    <div class="tree-desc">Hai completato il calendario! Ecco il video con le foto della galleria e i desideri del Club, con la musica di Natale.</div>
     <button class="btn btn-gold" id="reel-btn">▶ Guarda il reel</button>
   </section>
 
@@ -267,6 +267,7 @@ function renderTree(){
   $("bar-fill").style.width=pc+"%";
   $("pct-desc").textContent=n+" caselle su 24 aperte";
   $("secret-banner").style.display=n===24?"block":"none";
+  $("reel-sec").style.display=n===24?"block":"none";
 }
 
 const ME_KEY="rotaract_cs_advent_2026_me";
