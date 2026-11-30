@@ -147,7 +147,7 @@ footer{text-align:center;margin-top:40px;font-size:.8rem;color:#9fb2d9}
 
   <section class="board-section">
     <div class="tree-title">🏆 Classifica finale 🏆</div>
-    <div class="tree-desc">Iscriviti con il tuo nome: 1 punto per ogni casella aperta, sondaggio, foto e desiderio.</div>
+    <div class="tree-desc">Iscriviti con il tuo nome: 1 punto per ogni casella aperta nel giorno giusto (mezzo punto se la apri in ritardo), sondaggio, foto e desiderio.</div>
     <div class="reg-form" id="reg-form">
       <input id="reg-name" maxlength="24" placeholder="Il tuo nome e cognome" autocomplete="off">
       <button class="btn btn-gold" id="reg-btn">Iscrivimi</button>
@@ -259,6 +259,12 @@ function unlocked(day){
   if(n.getFullYear()===2026&&n.getMonth()===11)return n.getDate()>=day;
   return false;
 }
+// vero se la casella viene aperta dopo il suo giorno (vale mezzo punto)
+function isLate(day){
+  const n=new Date();
+  if(n.getFullYear()>2026)return true;
+  return n.getFullYear()===2026&&n.getMonth()===11&&n.getDate()>day;
+}
 
 function renderTree(){
   const n=openedDays.length,pc=Math.round(n/24*100);
@@ -270,35 +276,37 @@ function renderTree(){
 }
 
 const ME_KEY="rotaract_cs_advent_2026_me_v2";
-let me={name:"",votes:{},photos:{},wish:""};
-try{const s=JSON.parse(localStorage.getItem(ME_KEY)||"null");if(s&&typeof s==="object")me={name:String(s.name||""),votes:(s.votes&&typeof s.votes==="object")?s.votes:{},photos:(s.photos&&typeof s.photos==="object")?s.photos:{},wish:String(s.wish||"")}}catch(e){}
+let me={name:"",votes:{},photos:{},wish:"",late:[]};
+try{const s=JSON.parse(localStorage.getItem(ME_KEY)||"null");if(s&&typeof s==="object")me={name:String(s.name||""),votes:(s.votes&&typeof s.votes==="object")?s.votes:{},photos:(s.photos&&typeof s.photos==="object")?s.photos:{},wish:String(s.wish||""),late:Array.isArray(s.late)?s.late.filter(Number.isInteger):[]}}catch(e){}
 let db=null,uid=null,players={},curPoll=null,curM=null,dbError="";
 
 function sync(){
   try{localStorage.setItem(ME_KEY,JSON.stringify(me))}catch(e){}
   if(!db||!uid||!me.name)return;
-  setDoc(doc(db,"players",uid),{name:me.name,opened:openedDays,votes:me.votes,photos:me.photos,wish:me.wish}).catch(e=>{dbError="salvataggio "+(e.code||e.message);renderBoard();toast("Salvataggio non riuscito: "+(e.code||e.message))});
+  setDoc(doc(db,"players",uid),{name:me.name,opened:openedDays,votes:me.votes,photos:me.photos,wish:me.wish,late:me.late}).catch(e=>{dbError="salvataggio "+(e.code||e.message);renderBoard();toast("Salvataggio non riuscito: "+(e.code||e.message))});
 }
-function score(o,v,ph,w){return (Array.isArray(o)?o.length:0)+(v?Object.keys(v).length:0)+(ph?Object.keys(ph).length:0)+(w?1:0)}
+function score(o,v,ph,w,l){
+  const late=Array.isArray(l)&&Array.isArray(o)?new Set(l.filter(d=>o.includes(d))).size:0;
+  return (Array.isArray(o)?o.length-late*0.5:0)+(v?Object.keys(v).length:0)+(ph?Object.keys(ph).length:0)+(w?1:0)}
 function renderBoard(){
   const rows=[];
   Object.entries(players).forEach(([id,v])=>{
     if(id===uid)return;
-    if(v&&typeof v.name==="string")rows.push({name:v.name,s:score(v.opened,v.votes,v.photos,v.wish),me:false});
+    if(v&&typeof v.name==="string")rows.push({name:v.name,s:score(v.opened,v.votes,v.photos,v.wish,v.late),me:false});
   });
-  if(me.name)rows.push({name:me.name,s:score(openedDays,me.votes,me.photos,me.wish),me:true});
+  if(me.name)rows.push({name:me.name,s:score(openedDays,me.votes,me.photos,me.wish,me.late),me:true});
   rows.sort((a,b)=>b.s-a.s||a.name.localeCompare(b.name));
   const ol=$("board");ol.innerHTML="";
   const medals=["🥇","🥈","🥉"];
   rows.slice(0,5).forEach((r,i)=>{
     const li=document.createElement("li");if(r.me)li.className="me";
     const a=document.createElement("span");a.textContent=(medals[i]||(i+1)+".")+" "+r.name;
-    const b=document.createElement("strong");b.textContent=r.s+" pt";
+    const b=document.createElement("strong");b.textContent=String(r.s).replace(".",",")+" pt";
     li.append(a,b);ol.appendChild(li);
   });
   $("reg-form").style.display=me.name?"none":"flex";
   const d=$("reg-done");d.style.display=me.name?"block":"none";
-  d.textContent=me.name?"Sei iscritto come "+me.name+" ✅ — "+score(openedDays,me.votes,me.photos,me.wish)+" punti totali":"";
+  d.textContent=me.name?"Sei iscritto come "+me.name+" ✅ — "+String(score(openedDays,me.votes,me.photos,me.wish,me.late)).replace(".",",")+" punti totali":"";
   $("board-note").textContent=dbError?"Problema con la classifica condivisa. Codice errore: "+dbError:(db?"":"Connessione alla classifica condivisa in corso… se non parte, qui vedi solo il tuo punteggio.");
 }
 $("reg-btn").addEventListener("click",()=>{
@@ -442,6 +450,7 @@ function applyPlayers(){
     let ch=false;
     if(!me.name&&typeof mine.name==="string"&&mine.name){me.name=mine.name;ch=true}
     if(Array.isArray(mine.opened))mine.opened.forEach(d=>{if(Number.isInteger(d)&&d>=1&&d<=24&&!openedDays.includes(d)){openedDays.push(d);ch=true}});
+    if(Array.isArray(mine.late))mine.late.forEach(d=>{if(Number.isInteger(d)&&!me.late.includes(d)){me.late.push(d);ch=true}});
     if(mine.votes&&typeof mine.votes==="object")Object.keys(mine.votes).forEach(k=>{if(!Number.isInteger(me.votes[k])&&Number.isInteger(mine.votes[k])){me.votes[k]=mine.votes[k];ch=true}});
     if(mine.photos&&typeof mine.photos==="object")Object.keys(mine.photos).forEach(k=>{if(!me.photos[k]&&okImg(mine.photos[k])){me.photos[k]=mine.photos[k];ch=true}});
     if(!me.wish&&typeof mine.wish==="string"&&mine.wish){me.wish=mine.wish;ch=true}
@@ -535,7 +544,7 @@ function renderGrid(){
   missions.forEach(m=>{
     const c=document.createElement("div");
     c.className="door-card"+(openedDays.includes(m.day)?" opened":"");
-    c.innerHTML=`<div class="door-inner"><div class="door-front"><div class="door-number">${m.day}</div><div class="door-label">Dicembre</div><div class="door-status-icon">${unlocked(m.day)?"✨":"🔒"}</div></div><div class="door-back"><div class="back-day">${m.day} Dic</div><div class="back-letter">✓</div><div class="back-cta">Rileggi sfida</div></div></div>`;
+    c.innerHTML=`<div class="door-inner"><div class="door-front"><div class="door-number">${m.day}</div><div class="door-label">Dicembre</div><div class="door-status-icon">${openedDays.includes(m.day)?"✓":!unlocked(m.day)?"🔒":isLate(m.day)?"⌛":"✨"}</div></div><div class="door-back"><div class="back-day">${m.day} Dic</div><div class="back-letter">✓</div><div class="back-cta">Rileggi sfida</div></div></div>`;
     c.addEventListener("click",()=>clickDoor(m));
     grid.appendChild(c);
   });
@@ -545,6 +554,7 @@ function clickDoor(m){
   if(!unlocked(m.day)){toast(`⏳ Pazienza! La casella del ${m.day} dicembre si sbloccherà il giorno stesso.`);return}
   if(!openedDays.includes(m.day)){
     openedDays.push(m.day);
+    if(isLate(m.day)){if(!me.late.includes(m.day))me.late.push(m.day);toast("⌛ Aperta in ritardo: vale mezzo punto.")}
     try{localStorage.setItem(KEY,JSON.stringify(openedDays))}catch(e){}
     sync();renderTree();renderGrid();renderBoard();
   }
