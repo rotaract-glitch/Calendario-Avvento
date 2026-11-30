@@ -243,7 +243,7 @@ const missions = [
   {day:23,letter:"L",title:"Zero stress, solo gioia",text:"Ultimi preparativi prima della Vigilia: fai un respiro profondo, rallenta e goditi l’attesa delle Feste. Scrivi sul gruppo il tuo rito natalizio preferito!"},
   {day:24,letter:"E",title:"🎁 Il Regalo del Direttivo",text:"NATALE DI AMICIZIA E SERVICE"}
 ];
-const KEY="rotaract_cs_advent_2026_opened";
+const KEY="rotaract_cs_advent_2026_opened_v2";
 let openedDays=[];
 try{openedDays=JSON.parse(localStorage.getItem(KEY)||"[]")}catch(e){openedDays=[]}
 const GROUP="https://chat.whatsapp.com/BWIQGauGVzU8wzlRK0E2nL";
@@ -254,7 +254,6 @@ const grid=$("calendar-grid"),modal=$("mission-modal");
 function toast(msg){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display="none",3500)}
 
 function unlocked(day){
-  return true;
   const n=new Date();
   if(n.getFullYear()>2026)return true;
   if(n.getFullYear()===2026&&n.getMonth()===11)return n.getDate()>=day;
@@ -270,7 +269,7 @@ function renderTree(){
   $("reel-sec").style.display=n===24?"block":"none";
 }
 
-const ME_KEY="rotaract_cs_advent_2026_me";
+const ME_KEY="rotaract_cs_advent_2026_me_v2";
 let me={name:"",votes:{},photos:{},wish:""};
 try{const s=JSON.parse(localStorage.getItem(ME_KEY)||"null");if(s&&typeof s==="object")me={name:String(s.name||""),votes:(s.votes&&typeof s.votes==="object")?s.votes:{},photos:(s.photos&&typeof s.photos==="object")?s.photos:{},wish:String(s.wish||"")}}catch(e){}
 let db=null,uid=null,players={},curPoll=null,curM=null,dbError="";
